@@ -539,16 +539,16 @@ impl Rig {
 const FIRE_REACH_PER_BODY_LENGTH: f64 = 0.42;
 
 fn calculate_anatomy(total_contributions: u64) -> Anatomy {
-    const MIN_BODY_LENGTH_PIXELS: f64 = 44.0;
-    const ADULT_BODY_LENGTH_PIXELS: f64 = 116.0;
-    const MAX_BODY_LENGTH_PIXELS: f64 = 130.0;
-    const YOUNG_BODY_WIDTH_FRACTION: f64 = 0.17;
-    const ADULT_BODY_WIDTH_FRACTION: f64 = 0.2;
+    const MIN_BODY_LENGTH_PIXELS: f64 = 54.0;
+    const ADULT_BODY_LENGTH_PIXELS: f64 = 120.0;
+    const MAX_BODY_LENGTH_PIXELS: f64 = 132.0;
+    const YOUNG_BODY_WIDTH_FRACTION: f64 = 0.18;
+    const ADULT_BODY_WIDTH_FRACTION: f64 = 0.205;
     const MATURE_BODY_WIDTH_GAIN: f64 = 0.03;
-    const YOUNG_HEAD_BOOST: f64 = 1.3;
+    const YOUNG_HEAD_BOOST: f64 = 1.32;
     const YOUNG_EYE_ALONG_FRACTION: f64 = 0.075;
-    const ADULT_EYE_ALONG_FRACTION: f64 = 0.06;
-    const YOUNG_EYE_SCALE: f64 = 2.0;
+    const ADULT_EYE_ALONG_FRACTION: f64 = 0.062;
+    const YOUNG_EYE_SCALE: f64 = 2.1;
     let growth_fraction = calculate_growth_fraction(total_contributions);
     let adult_growth_fraction = calculate_growth_fraction(ADULT_CONTRIBUTIONS);
     let young_growth_fraction = (growth_fraction / adult_growth_fraction).min(1.0);
@@ -569,16 +569,16 @@ fn calculate_anatomy(total_contributions: u64) -> Anatomy {
         body_length_pixels,
         body_width_pixels: body_length_pixels * body_width_fraction,
         head_boost: interpolate(YOUNG_HEAD_BOOST, 1.0, adult_shape_fraction),
-        wing_reach_pixels: body_length_pixels * interpolate(0.28, 0.40, shape),
+        wing_reach_pixels: body_length_pixels * interpolate(0.32, 0.42, shape),
         horn_length_pixels: body_length_pixels
-            * (0.07 + 0.14 * shape * shape + 0.03 * mature_growth_fraction),
-        tail_length_pixels: body_length_pixels * interpolate(0.16, 0.26, shape),
+            * (0.085 + 0.155 * shape * shape + 0.03 * mature_growth_fraction),
+        tail_length_pixels: body_length_pixels * interpolate(0.18, 0.27, shape),
         eye_along_fraction: interpolate(
             YOUNG_EYE_ALONG_FRACTION,
             ADULT_EYE_ALONG_FRACTION,
             adult_shape_fraction,
         ),
-        eye_scale: interpolate(YOUNG_EYE_SCALE, 1.0, adult_shape_fraction),
+        eye_scale: interpolate(YOUNG_EYE_SCALE, 1.15, adult_shape_fraction),
     }
 }
 
@@ -780,37 +780,37 @@ fn build_tail(body_spine: &[CurvePoint], anatomy: &Anatomy, pose: &FlightPose) -
 
 /// Two swept horns flare outward from the brow and curve gracefully back alongside the neck.
 fn build_horns(body_spine: &[CurvePoint], anatomy: &Anatomy) -> Vec<Curve> {
-    let root_index = (0.095 * (body_spine.len() - 1) as f64).round() as usize;
+    let root_index = (0.092 * (body_spine.len() - 1) as f64).round() as usize;
     let root_point = body_spine[root_index];
     let forward_direction = calculate_forward_direction(body_spine, root_index);
     let backward_angle_radians = (-forward_direction[1]).atan2(-forward_direction[0]);
-    let base_width = (anatomy.horn_length_pixels * 0.13).max(1.15);
+    let base_width = (anatomy.horn_length_pixels * 0.15).max(1.45);
     let mut horns = Vec::with_capacity(4);
     for body_side in [-1.0, 1.0] {
-        let side_offset = root_point.half_width_pixels * 0.68 * body_side;
+        let side_offset = root_point.half_width_pixels * 0.72 * body_side;
         let root = [
             root_point.position[0] - forward_direction[1] * side_offset,
             root_point.position[1] + forward_direction[0] * side_offset,
         ];
         horns.push(Curve::new(build_stroke(
             root,
-            backward_angle_radians - body_side * 0.58,
-            body_side * 0.46,
+            backward_angle_radians - body_side * 0.62,
+            body_side * 0.48,
             anatomy.horn_length_pixels,
-            |along_fraction| base_width * (1.0 - along_fraction * 0.88),
+            |along_fraction| base_width * (1.0 - along_fraction * 0.78),
         )));
         // Secondary cheek hornlet behind the jaw.
-        if anatomy.horn_length_pixels > 6.0 {
+        if anatomy.horn_length_pixels > 7.0 {
             let cheek_root = [
-                root[0] - forward_direction[0] * 2.5 - forward_direction[1] * body_side * 1.2,
-                root[1] - forward_direction[1] * 2.5 + forward_direction[0] * body_side * 1.2,
+                root[0] - forward_direction[0] * 2.8 - forward_direction[1] * body_side * 1.4,
+                root[1] - forward_direction[1] * 2.8 + forward_direction[0] * body_side * 1.4,
             ];
             horns.push(Curve::new(build_stroke(
                 cheek_root,
-                backward_angle_radians - body_side * 0.85,
+                backward_angle_radians - body_side * 0.88,
                 body_side * 0.25,
-                anatomy.horn_length_pixels * 0.42,
-                |along_fraction| base_width * 0.65 * (1.0 - along_fraction * 0.85),
+                anatomy.horn_length_pixels * 0.44,
+                |along_fraction| base_width * 0.68 * (1.0 - along_fraction * 0.8),
             )));
         }
     }
@@ -921,17 +921,17 @@ fn build_wings(body_spine: &[CurvePoint], anatomy: &Anatomy, pose: &FlightPose) 
         let mut struts = Vec::with_capacity(FINGER_SPECS.len() + 1);
         // Short forward thumb-claw spar at the wing wrist.
         let thumb_tip = [
-            wrist[0] + (forward_direction[0] * 0.8 + outward[0] * 0.4) * (reach * 0.09).max(2.2),
-            wrist[1] + (forward_direction[1] * 0.8 + outward[1] * 0.4) * (reach * 0.09).max(2.2),
+            wrist[0] + (forward_direction[0] * 0.8 + outward[0] * 0.4) * (reach * 0.11).max(2.6),
+            wrist[1] + (forward_direction[1] * 0.8 + outward[1] * 0.4) * (reach * 0.11).max(2.6),
         ];
         struts.push(Curve::new(vec![
             CurvePoint {
                 position: wrist,
-                half_width_pixels: 0.75,
+                half_width_pixels: 0.95,
             },
             CurvePoint {
                 position: thumb_tip,
-                half_width_pixels: 0.35,
+                half_width_pixels: 0.55,
             },
         ]));
         for (outward_weight, back_weight, length_fraction) in FINGER_SPECS {
@@ -948,11 +948,11 @@ fn build_wings(body_spine: &[CurvePoint], anatomy: &Anatomy, pose: &FlightPose) 
             struts.push(Curve::new(vec![
                 CurvePoint {
                     position: wrist,
-                    half_width_pixels: 0.7,
+                    half_width_pixels: 0.95,
                 },
                 CurvePoint {
                     position: tip,
-                    half_width_pixels: 0.4,
+                    half_width_pixels: 0.62,
                 },
             ]));
         }
@@ -1007,18 +1007,18 @@ fn build_wings(body_spine: &[CurvePoint], anatomy: &Anatomy, pose: &FlightPose) 
                 membrane_max[axis_index] = membrane_max[axis_index].max(membrane_point[axis_index]);
             }
         }
-        let arm_half_width = (anatomy.body_width_pixels * 0.105).max(1.25);
+        let arm_half_width = (anatomy.body_width_pixels * 0.12).max(1.45);
         wings.push(Wing {
             root,
             reach_pixels: (reach * 1.2).max(1.0),
             arm: Curve::new(vec![
                 CurvePoint {
                     position: root,
-                    half_width_pixels: arm_half_width * 1.3,
+                    half_width_pixels: arm_half_width * 1.35,
                 },
                 CurvePoint {
                     position: wrist,
-                    half_width_pixels: arm_half_width * 0.85,
+                    half_width_pixels: arm_half_width * 0.9,
                 },
             ]),
             struts,
@@ -1111,28 +1111,22 @@ fn sample_dragon(
         return shade_body(&body_sample, pixel_position, appearance);
     }
     if let Some(tail_sample) = rig.tail.sample(sample_position) {
-        return shade_fin(&tail_sample, pixel_position, appearance.coat);
+        return shade_tail(&tail_sample, pixel_position, appearance.coat);
     }
     for wing in &rig.wings {
         if let Some(arm_sample) = wing.arm.sample(sample_position) {
-            let wing_paint = appearance.coat.select_fin_paint(
-                arm_sample.along_fraction,
-                0.0,
-                true,
-                calculate_dither_threshold(pixel_position),
-            );
-            return wing_paint.shade_ramp[0];
+            return shade_limb(&arm_sample, pixel_position, appearance.coat);
         }
-        for strut in &wing.struts {
-            if strut.sample(sample_position).is_some() {
-                let strut_paint = appearance.coat.select_fin_paint(
-                    0.9,
-                    0.0,
-                    true,
-                    calculate_dither_threshold(pixel_position),
-                );
-                return strut_paint.shade_ramp[0];
+        if let Some((strut_index, strut_sample)) = wing
+            .struts
+            .iter()
+            .enumerate()
+            .find_map(|(index, strut)| strut.sample(sample_position).map(|s| (index, s)))
+        {
+            if strut_index == 0 {
+                return shade_bone(&strut_sample, pixel_position);
             }
+            return shade_strut(&strut_sample, pixel_position, appearance.coat);
         }
     }
     for wing in &rig.wings {
@@ -1148,7 +1142,7 @@ fn sample_dragon(
     }
     for leg_curve in rig.legs.iter() {
         if let Some(leg_sample) = leg_curve.sample(sample_position) {
-            return shade_fin(&leg_sample, pixel_position, appearance.coat);
+            return shade_limb(&leg_sample, pixel_position, appearance.coat);
         }
     }
     for claw in &rig.claws {
@@ -1160,8 +1154,35 @@ fn sample_dragon(
 }
 
 fn shade_bone(bone_sample: &CurveSample, pixel_position: [u32; 2]) -> [u8; 4] {
-    let progress = bone_sample.along_fraction;
-    choose_shade(&HORN_RAMP, 0.35 + 0.65 * progress, pixel_position)
+    if bone_sample.half_width_pixels > 1.05
+        && bone_sample.distance_pixels > bone_sample.half_width_pixels - 0.72
+    {
+        return OUTLINE_COLOR;
+    }
+    let lateral_fraction =
+        (bone_sample.lateral_pixels / bone_sample.half_width_pixels.max(0.5)).clamp(-1.0, 1.0);
+    let cylinder = (1.0 - lateral_fraction.powi(2)).max(0.0).sqrt();
+    let brightness = 0.25 + 0.45 * cylinder + 0.35 * bone_sample.along_fraction;
+    choose_clean_shade(&HORN_RAMP, brightness, pixel_position)
+}
+
+fn shade_limb(limb_sample: &CurveSample, pixel_position: [u32; 2], coat: &DragonCoat) -> [u8; 4] {
+    if limb_sample.distance_pixels > limb_sample.half_width_pixels - 0.72 {
+        return OUTLINE_COLOR;
+    }
+    let lateral_fraction =
+        (limb_sample.lateral_pixels / limb_sample.half_width_pixels.max(0.5)).clamp(-1.0, 1.0);
+    let brightness = calculate_body_brightness(limb_sample, lateral_fraction);
+    choose_clean_shade(coat.select_limb_ramp(), brightness, pixel_position)
+}
+
+fn shade_strut(strut_sample: &CurveSample, pixel_position: [u32; 2], coat: &DragonCoat) -> [u8; 4] {
+    let ramp = coat.select_limb_ramp();
+    if strut_sample.distance_pixels < 0.42 {
+        ramp[ramp.len() - 1]
+    } else {
+        choose_clean_shade(ramp, 0.35, pixel_position)
+    }
 }
 
 fn shade_membrane(
@@ -1171,10 +1192,10 @@ fn shade_membrane(
     pixel_position: [u32; 2],
     coat: &DragonCoat,
 ) -> [u8; 4] {
-    const MEMBRANE_RIM_PIXELS: f64 = 0.9;
+    const MEMBRANE_RIM_PIXELS: f64 = 1.05;
     let distance_from_root =
         (sample_position[0] - wing.root[0]).hypot(sample_position[1] - wing.root[1]);
-    let along_fraction = (distance_from_root / (wing.reach_pixels * 1.2)).clamp(0.0, 1.0);
+    let along_fraction = (distance_from_root / wing.reach_pixels).clamp(0.0, 1.0);
     let is_on_rim = edge_distance < MEMBRANE_RIM_PIXELS;
     let wing_paint = coat.select_fin_paint(
         along_fraction,
@@ -1183,11 +1204,12 @@ fn shade_membrane(
         calculate_dither_threshold(pixel_position),
     );
     if is_on_rim {
-        return adjust_saturation(wing_paint.shade_ramp[1], wing_paint.saturation);
+        let rim_index = (wing_paint.shade_ramp.len() - 1).min(2);
+        return adjust_saturation(wing_paint.shade_ramp[rim_index], wing_paint.saturation);
     }
-    let brightness = 0.55 + 0.4 * along_fraction.sqrt() - 0.12 * (1.0 - along_fraction).powi(2);
+    let brightness = 0.48 + 0.44 * along_fraction.sqrt() - 0.14 * (1.0 - along_fraction).powi(2);
     adjust_saturation(
-        choose_shade(wing_paint.shade_ramp, brightness, pixel_position),
+        choose_clean_shade(wing_paint.shade_ramp, brightness, pixel_position),
         wing_paint.saturation,
     )
 }
@@ -1208,14 +1230,14 @@ fn shade_body(
         body_sample.half_width_pixels,
         dither_threshold,
     );
-    const INNER_RIM_PIXELS: f64 = 0.8;
+    const INNER_RIM_PIXELS: f64 = 0.88;
     if body_sample.distance_pixels > body_sample.half_width_pixels - INNER_RIM_PIXELS {
-        return body_paint.shade_ramp[0];
+        return OUTLINE_COLOR;
     }
     let along_pixels = body_sample.along_fraction * body_length_pixels;
-    let eye_lateral_fraction = 0.55;
-    let eye_half_thickness_pixels = 0.9 * anatomy.eye_scale;
-    let eye_half_span_fraction = 0.26 * anatomy.eye_scale.sqrt();
+    let eye_lateral_fraction = 0.54;
+    let eye_half_thickness_pixels = 0.95 * anatomy.eye_scale;
+    let eye_half_span_fraction = 0.27 * anatomy.eye_scale.sqrt();
     let eye_along_distance =
         ((body_sample.along_fraction - anatomy.eye_along_fraction) * body_length_pixels).abs();
     let eye_lateral_distance = (lateral_fraction.abs() - eye_lateral_fraction).abs();
@@ -1224,29 +1246,44 @@ fn shade_body(
     {
         return EYE_COLOR;
     }
-    if eye_along_distance < eye_half_thickness_pixels + 0.75
-        && eye_lateral_distance < eye_half_span_fraction + 0.14
+    if eye_along_distance < eye_half_thickness_pixels + 0.85
+        && eye_lateral_distance < eye_half_span_fraction + 0.16
     {
         return OUTLINE_COLOR;
     }
-    if (along_pixels - 3.0).abs() < 0.7 && (lateral_fraction.abs() - 0.45).abs() < 0.2 {
+    // Twin dark nostril slits near the front of the snout.
+    if (along_pixels - 2.8).abs() < 0.75 && (lateral_fraction.abs() - 0.44).abs() < 0.2 {
         return OUTLINE_COLOR;
+    }
+    // Sculpted jaw-plate crease separating the dragon skull from the neck.
+    if ((body_sample.along_fraction - 0.155) * body_length_pixels).abs() < 0.55
+        && lateral_fraction.abs() > 0.36
+    {
+        return body_paint.shade_ramp[0];
     }
     if let Some(glint_color) = body_paint.glint_color {
         return glint_color;
     }
-    // A serrated dorsal crest runs from the neck to the tail.
-    if (0.12..0.97).contains(&body_sample.along_fraction)
-        && lateral_fraction.abs() < 0.2
-        && (along_pixels / 3.5).fract() < 0.5
-    {
-        return match appearance.coat.select_crest_paint(dither_threshold) {
-            Some(streak_ramp) => streak_ramp[streak_ramp.len() - 1],
-            None => body_paint.shade_ramp[body_paint.shade_ramp.len() - 1],
-        };
+    // Pointed triangular dorsal spines running down the centerline of the back.
+    if (0.13..0.96).contains(&body_sample.along_fraction) {
+        let tooth_phase = (along_pixels / 4.2).fract();
+        let tooth_half_width = 0.25 * (1.0 - tooth_phase * 0.85);
+        if tooth_phase < 0.72 && lateral_fraction.abs() < tooth_half_width {
+            if lateral_fraction.abs() > tooth_half_width - 0.08 {
+                return body_paint.shade_ramp[0];
+            }
+            return match appearance.coat.select_crest_paint(dither_threshold) {
+                Some(streak_ramp) => streak_ramp[streak_ramp.len() - 1],
+                None => HORN_RAMP[HORN_RAMP.len() - 1],
+            };
+        }
     }
-    let surface_brightness =
+    let mut surface_brightness =
         calculate_body_brightness(body_sample, lateral_fraction) + body_paint.brightness_shift;
+    // Crisp snout-bridge highlight so the dragon's muzzle reads clearly.
+    if body_sample.along_fraction < 0.095 && lateral_fraction.abs() < 0.24 {
+        surface_brightness += 0.18;
+    }
     adjust_saturation(
         choose_shade(body_paint.shade_ramp, surface_brightness, pixel_position),
         body_paint.saturation,
@@ -1265,31 +1302,50 @@ fn calculate_body_brightness(body_sample: &CurveSample, lateral_fraction: f64) -
     AMBIENT_BRIGHTNESS + DIFFUSE_STRENGTH * incident_light.max(0.0)
 }
 
-fn shade_fin(fin_sample: &CurveSample, pixel_position: [u32; 2], coat: &DragonCoat) -> [u8; 4] {
-    const FIN_RIM_PIXELS: f64 = 0.6;
-    const FIN_RAY_SPACING_PIXELS: f64 = 1.8;
-    const FIN_ROOT_SHADOW: f64 = 0.12;
-    let is_on_rim = fin_sample.distance_pixels > fin_sample.half_width_pixels - FIN_RIM_PIXELS;
+fn shade_tail(tail_sample: &CurveSample, pixel_position: [u32; 2], coat: &DragonCoat) -> [u8; 4] {
+    if tail_sample.along_fraction < 0.48 {
+        return shade_limb(tail_sample, pixel_position, coat);
+    }
+    let is_on_rim = tail_sample.distance_pixels > tail_sample.half_width_pixels - 0.7;
+    let lateral_fraction =
+        (tail_sample.lateral_pixels / tail_sample.half_width_pixels.max(0.5)).clamp(-1.0, 1.0);
     let fin_paint: CoatPaint = coat.select_fin_paint(
-        fin_sample.along_fraction,
-        fin_sample.lateral_pixels / fin_sample.half_width_pixels,
+        tail_sample.along_fraction,
+        lateral_fraction,
         is_on_rim,
         calculate_dither_threshold(pixel_position),
     );
     if is_on_rim {
-        return adjust_saturation(fin_paint.shade_ramp[1], fin_paint.saturation);
+        return OUTLINE_COLOR;
     }
-    let ray_phase = (fin_sample.lateral_pixels / FIN_RAY_SPACING_PIXELS).rem_euclid(1.0);
-    let surface_brightness = if ray_phase < 0.5 { 0.68 } else { 0.94 };
-    let root_shadow = FIN_ROOT_SHADOW * (1.0 - fin_sample.along_fraction).powi(2);
+    // Two-facet beveled spear blade along the centerline.
+    let facet_brightness = if lateral_fraction.abs() < 0.16 {
+        0.98
+    } else if lateral_fraction < 0.0 {
+        0.86
+    } else {
+        0.54
+    };
     adjust_saturation(
-        choose_shade(
-            fin_paint.shade_ramp,
-            surface_brightness - root_shadow,
-            pixel_position,
-        ),
+        choose_clean_shade(fin_paint.shade_ramp, facet_brightness, pixel_position),
         fin_paint.saturation,
     )
+}
+
+/// Shade with smooth solid color bands, dithering only inside narrow band edges so flat
+/// membranes and armor plates stay crisp instead of checkerboard-speckled.
+fn choose_clean_shade(
+    shade_ramp: &[[u8; 4]],
+    surface_brightness: f64,
+    pixel_position: [u32; 2],
+) -> [u8; 4] {
+    let shade_position = surface_brightness.clamp(0.0, 1.0) * (shade_ramp.len() - 1) as f64;
+    let base_index = shade_position.floor() as usize;
+    let fraction = shade_position.fract();
+    let transition = ((fraction - 0.35) / 0.3).clamp(0.0, 1.0);
+    let shade_index =
+        base_index + usize::from(transition > calculate_dither_threshold(pixel_position));
+    shade_ramp[shade_index.min(shade_ramp.len() - 1)]
 }
 
 fn choose_shade(

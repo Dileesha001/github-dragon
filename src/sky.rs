@@ -254,7 +254,7 @@ pub(crate) fn calculate_lap_radius(body_length_pixels: f64, sky_size: SkySize) -
     // Room past the center line for the fins, outline, whiskers, and a clear edge.
     const EDGE_ROOM_PIXELS: f64 = 12.0;
     // Wings spread past the body, so a lap leaves room for them as well.
-    const OUTER_REACH_FRACTION: f64 = 0.48;
+    const OUTER_REACH_FRACTION: f64 = 0.52;
     // How much closer the widest lap stays than the sky's reach.
     const LAP_INSET_PIXELS: f64 = 28.0;
     const MAX_BODY_SHARE_OF_LAP: f64 = 0.6;
@@ -775,7 +775,7 @@ mod tests {
     #[test]
     fn the_default_sky_keeps_the_original_lap_circle() {
         for body_length_pixels in [20.0, 60.0, 90.0, 130.0] {
-            let original_radius = (116.0_f64 - 0.48 * body_length_pixels)
+            let original_radius = (116.0_f64 - 0.52 * body_length_pixels)
                 .min(88.0)
                 .max(body_length_pixels / (TAU * 0.6));
             assert_eq!(
