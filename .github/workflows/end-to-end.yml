@@ -1,0 +1,36 @@
+name: End to end
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  collect-and-render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Build
+        run: cargo +stable build --release --locked
+      - name: Collect the owner's snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run:
+          ./target/release/github-dragon collect "$GITHUB_REPOSITORY_OWNER" --output
+          dragon-snapshot.json
+      - name: Render the dragon
+        run:
+          ./target/release/github-dragon render dragon-snapshot.json --output-dir
+          dragon-output
+      - name: Attach the dragon
+        uses: actions/upload-artifact@v4
+        with:
+          name: dragon
+          path: dragon-output/
+          if-no-files-found: error

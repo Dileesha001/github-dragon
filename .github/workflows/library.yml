@@ -1,0 +1,40 @@
+name: Dragon library
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Generate library
+        run: |
+          cargo +stable run --release --locked --example generate-library -- library
+      - name: Attach library
+        uses: actions/upload-artifact@v4
+        with:
+          name: dragon-library
+          path: library/
+          if-no-files-found: error
+      - name: Check the README's render sheets against the library
+        run: |
+          any_sheet_stale=false
+          for sheet_name in bodies-light.png bodies-dark.png; do
+            if ! cmp -s "library/$sheet_name" "docs/$sheet_name"; then
+              echo "::error file=docs/$sheet_name::docs/$sheet_name does not match the generated library; copy library/$sheet_name into docs/"
+              any_sheet_stale=true
+            fi
+          done
+          if [ "$any_sheet_stale" = true ]; then
+            exit 1
+          fi

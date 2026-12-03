@@ -1,0 +1,65 @@
+name: github-profile-dragon
+description:
+  Draw a GitHub account's pixel-art dragon from its public activity as a looping GIF, a
+  still PNG, and a preview page for a profile README.
+branding:
+  icon: zap
+  color: orange
+
+inputs:
+  login:
+    description: Account whose dragon to draw.
+    default: ${{ github.repository_owner }}
+  body:
+    description: Body scale palette — obsidian, ivory, jade, crimson, gold, or frost.
+    default: obsidian
+  size:
+    description:
+      Sky size in native pixels as WIDTHxHEIGHT, each side at least 256 and the area at
+      most 2048x256. A non-square sky flies a new aerial track each day.
+    default: 256x256
+  scale:
+    description:
+      Export pixels per native pixel on each side, 1 through 4. For wide banners, use 1.
+    default: "2"
+  output-dir:
+    description:
+      Folder, relative to the workspace, that receives dragon.gif, dragon.png, and
+      preview.html.
+    default: dragon
+  token:
+    description:
+      Token for reading the account's public data. Keep the built-in github.token.
+    default: ${{ github.token }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install Rust if needed
+      shell: bash
+      run: |
+        if ! command -v cargo > /dev/null 2>&1; then
+          rustup toolchain install stable --profile minimal
+        fi
+    - name: Build github-dragon
+      shell: bash
+      run: |
+        cargo build --release --locked --manifest-path "$GITHUB_ACTION_PATH/Cargo.toml"
+        echo "$GITHUB_ACTION_PATH/target/release" >> "$GITHUB_PATH"
+    - name: Collect the account snapshot
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        DRAGON_LOGIN: ${{ inputs.login }}
+      run: github-dragon collect "$DRAGON_LOGIN" --output "$RUNNER_TEMP/dragon-snapshot.json"
+    - name: Render the dragon
+      shell: bash
+      env:
+        DRAGON_BODY: ${{ inputs.body }}
+        DRAGON_SIZE: ${{ inputs.size }}
+        DRAGON_SCALE: ${{ inputs.scale }}
+        DRAGON_OUTPUT_DIR: ${{ inputs.output-dir }}
+      run:
+        github-dragon render "$RUNNER_TEMP/dragon-snapshot.json" --output-dir
+        "$DRAGON_OUTPUT_DIR" --body "$DRAGON_BODY" --size "$DRAGON_SIZE" --scale
+        "$DRAGON_SCALE"
