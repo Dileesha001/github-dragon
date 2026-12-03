@@ -21,7 +21,7 @@ jobs:
         run: |
           cargo +stable run --release --locked --example generate-library -- library
       - name: Attach library
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dragon-library
           path: library/
